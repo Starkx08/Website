@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#17100a">
+<title>Race Arena — Vehicle vs Track</title>
+<style>
+:root{color-scheme:dark;--bg:#100e0c;--panel:#1b1713;--panel2:#28211a;--line:#5e5041;--orange:#ff9d18;--gold:#ffd18a;--muted:#b8a997;--text:#fff8ef}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top,#302013 0,#100e0c 55%);color:var(--text);font-family:"Math Sans", "Arial", sans-serif;font-weight:400;min-height:100vh;padding:18px}
+*{font-family:"Math Sans", "Arial", sans-serif;font-weight:400}button,input,select,textarea{font-family:"Math Sans", "Arial", sans-serif;font-weight:400}
+main{max-width:850px;margin:0 auto}
+header,.panel{border:1px solid var(--line);border-radius:18px;background:rgba(27,23,19,.96);overflow:hidden}
+header{padding:14px 16px;background:linear-gradient(120deg,#29190b,#17100a);margin-bottom:14px}.compact-header h1{margin:.2rem 0;font-size: calc(1.65rem + 2px)}.compact-header p{margin:.2rem 0 0}
+.kicker{font-size: calc(.75rem + 2px);font-weight:400;letter-spacing:.14em;color:var(--orange)}
+h1{font-size: clamp(calc(1.7rem + 2px), calc(5vw + 2px), calc(2.5rem + 2px));margin:.35rem 0;color:var(--gold)}
+h2{font-size: calc(1.12rem + 2px);margin:0 0 12px}
+p{color:var(--muted);line-height:1.5;margin:.4rem 0}
+.toprow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.counter{border:1px solid #96601d;border-radius:999px;padding:6px 10px;color:var(--gold);font-size: calc(.8rem + 2px);font-weight:400}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+.slot{background:#211a14;border:1px dashed #65503a;border-radius:10px;padding:10px 6px;text-align:center;font-size: calc(.78rem + 2px);overflow-wrap:anywhere;min-height:44px;display:grid;place-items:center}
+.slot.filled{background:#493015;border:1px solid var(--orange);color:var(--gold)}
+.panel{padding:10px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(38px,auto);gap:8px}
+.tile{width:100%;min-width:0;min-height:38px;height:auto;border:1px solid #766b5b;border-radius:8px;background:linear-gradient(160deg,#28221c,#191613);padding:6px 5px;color:var(--text);font:inherit;cursor:pointer;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:4px;text-align:center;transition:border-color .15s,box-shadow .15s,transform .15s,background .15s}
+.tile:hover{border-color:#c98b3b;transform:translateY(-1px)}
+.tile:focus-visible,button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.tile.selected{border:2px solid var(--orange);background:linear-gradient(150deg,#624018,#352312);box-shadow:0 0 13px #ff9d1844, inset 0 0 10px #ff9d1819}
+.emoji{font-size: calc(1.9rem + 2px);line-height:1}
+.name{font-size: calc(.82rem + 2px);font-weight:400;line-height:1.25;overflow-wrap:anywhere}
+.tag{font-size: calc(.66rem + 2px);color:var(--gold);font-weight:400;letter-spacing:.04em}
+.track{min-height:38px}
+button.action{width:100%;padding:14px 16px;border:0;border-radius:12px;background:linear-gradient(100deg,#ffb63d,#ff8c12);color:#241506;font-size: calc(1rem + 2px);font-weight:400;letter-spacing:.04em;cursor:pointer;margin-top:14px}
+button.action:disabled{opacity:.35;cursor:not-allowed;filter:grayscale(.5)}
+button.secondary{padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:#28211a;color:var(--text);font-weight:400;cursor:pointer}
+.results{margin-top:14px;border:1px solid var(--orange);border-radius:16px;padding:14px;animation:pop .25s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.winnerbox{background:linear-gradient(135deg,#38240e,#21170d);border-radius:13px;padding:18px;text-align:center;margin-bottom:16px}
+.trophy{font-size: calc(2.4rem + 2px)}
+.winnerbox h2{font-size: calc(1.4rem + 2px);color:var(--gold);margin:6px 0}
+.winnername{font-size: calc(1.15rem + 2px);font-weight:400;margin:5px 0}
+.standings{display:grid;gap:12px}
+.standing{display:grid;grid-template-columns:30px minmax(0,1fr) 48px;gap:9px;align-items:center}
+.standing-name{font-weight:400;font-size: calc(.9rem + 2px);margin-bottom:5px}
+.bar{height:8px;background:#40382e;border-radius:99px;overflow:hidden}
+.bar span{height:100%;display:block;background:#ffad31;border-radius:99px}
+.score{font-weight:400;text-align:right}
+.note{font-size: calc(.78rem + 2px);margin-top:14px}
+.hidden{display:none!important}
+footer{text-align:center;color:#938373;font-size: calc(.75rem + 2px);padding:4px 10px 20px}
+@media(min-width:600px){body{padding:20px}.panel{padding:12px}.grid{gap:8px}.tile{min-height:38px}.name{font-size: calc(.9rem + 2px)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#vehicleHint,#status{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<section class="panel">
+  <div class="grid" id="vehicles" aria-label="Choose three vehicles"></div>
+  <p id="vehicleHint">Tap a vehicle to select it. Tap again to remove it.</p>
+</section>
+
+<section class="panel">
+  <div class="grid" id="tracks" aria-label="Choose a track"></div>
+  <button class="action" id="raceButton" disabled>RACE NOW</button>
+  <p id="status" role="status" aria-live="polite">Select 3 vehicles and 1 track to unlock the race.</p>
+  <section class="results hidden" id="results" aria-live="polite"></section>
+</section>
+
+</main>
+<script>
+"use strict";
+const vehicles = [
+  {name:"Armored Buggy",scores:[3,8,5,8,5,3]},
+  {name:"Formula Racer",scores:[8,3,8,3,5,5]},
+  {name:"Heavy Truck",scores:[8,8,5,5,3,3]},
+  {name:"Hypercar",scores:[4,5,3,5,8,8]},
+  {name:"Lightning Motorbike",scores:[3,3,8,3,8,5]},
+  {name:"Off-road Buggy",scores:[3,7,3,4,7,5]},
+  {name:"Off-road Jeep",scores:[5,5,8,8,3,3]},
+  {name:"Phantom Supercar",scores:[5,5,3,8,3,8]},
+  {name:"Wild 4×4",scores:[8,3,5,3,5,8]}
+];
+const tracks = [
+  {name:"Circuit Track"},
+  {name:"Concrete City"},
+  {name:"Desert Storm"},
+  {name:"Icy Tundra"},
+  {name:"Muddy Off-road"},
+  {name:"Speedway"}
+];
+let selected = [];
+let selectedTrack = -1;
+const vehicleGrid = document.getElementById("vehicles");
+const trackGrid = document.getElementById("tracks");
+const raceButton = document.getElementById("raceButton");
+const results = document.getElementById("results");
+
+function renderVehicles(){
+  vehicleGrid.innerHTML = "";
+  vehicles.forEach((vehicle,index)=>{
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tile" + (selected.includes(index) ? " selected" : "");
+    btn.setAttribute("aria-pressed",String(selected.includes(index)));
+    btn.innerHTML = `<span class="name"></span>`;
+    btn.querySelector(".name").textContent = vehicle.name;
+    btn.addEventListener("click",()=>{
+      if(selected.includes(index)) selected = selected.filter(n=>n!==index);
+      else if(selected.length<3) selected.push(index);
+      renderVehicles();
+      updateUI();
+    });
+    vehicleGrid.appendChild(btn);
+  });
+}
+function renderTracks(){
+  trackGrid.innerHTML = "";
+  tracks.forEach((track,index)=>{
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tile track" + (selectedTrack===index?" selected":"");
+    btn.setAttribute("aria-pressed",String(selectedTrack===index));
+    btn.innerHTML = `<span class="name"></span>`;
+    btn.querySelector(".name").textContent = track.name;
+    btn.addEventListener("click",()=>{selectedTrack=index;renderTracks();updateUI();});
+    trackGrid.appendChild(btn);
+  });
+}
+function updateUI(){
+  raceButton.disabled=selected.length!==3||selectedTrack<0;
+  document.getElementById("status").textContent = selected.length!==3
+    ? `Select ${3-selected.length} more vehicle${3-selected.length===1?"":"s"}.`
+    : selectedTrack<0 ? "Now choose one track." : "Ready to race!";
+}
+function runRace(){
+  // Highest track rating wins: 8/8 is the winner.
+  const entrants=selected.map(index=>({...vehicles[index],id:index,score:vehicles[index].scores[selectedTrack]}))
+    .sort((a,b)=>b.score-a.score);
+  const best=entrants[0].score;
+  const winners=entrants.filter(car=>car.score===best);
+  results.classList.remove("hidden");
+  results.innerHTML="";
+  const winnerBox=document.createElement("div");
+  winnerBox.className="winnerbox";
+  winnerBox.innerHTML=`<div class="winnername"></div>`;
+  winnerBox.querySelector(".winnername").textContent=winners.map(w=>w.name).join(" / ");
+  results.appendChild(winnerBox);
+
+  const standings=document.createElement("div");standings.className="standings";
+  entrants.forEach((car,i)=>{
+    const row=document.createElement("div");row.className="standing";
+    const medal=document.createElement("div");medal.textContent=String(i+1)+".";
+    const info=document.createElement("div");
+    const name=document.createElement("div");name.className="standing-name";name.textContent=car.name;
+    const bar=document.createElement("div");bar.className="bar";
+    const fill=document.createElement("span");fill.style.width=`${car.score/8*100}%`;bar.appendChild(fill);
+    info.append(name,bar);
+    const score=document.createElement("div");score.className="score";score.textContent=`${car.score}/8`;
+    row.append(medal,info,score);standings.appendChild(row);
+  });
+  results.appendChild(standings);
+  const again=document.createElement("button");again.type="button";again.className="action";again.textContent="PLAY AGAIN";
+  again.addEventListener("click",()=>{
+    selected=[];selectedTrack=-1;results.classList.add("hidden");results.innerHTML="";
+    renderVehicles();renderTracks();updateUI();
+    document.querySelector("#vehicles").scrollIntoView({behavior:"smooth",block:"start"});
+  });
+  results.appendChild(again);
+  results.scrollIntoView({behavior:"smooth",block:"nearest"});
+  document.getElementById("status").textContent="Race complete!";
+}
+raceButton.addEventListener("click",runRace);
+renderVehicles();renderTracks();updateUI();
+
+// Apply Mathematical Sans-Serif regular Unicode letterforms to visible text.
+function applyMathSans(root=document.body){
+  const mapChar = ch => {
+    const cp=ch.codePointAt(0);
+    if(cp>=65&&cp<=90) return String.fromCodePoint(0x1D5A0+(cp-65));
+    if(cp>=97&&cp<=122) return String.fromCodePoint(0x1D5BA+(cp-97));
+    if(cp>=48&&cp<=57) return String.fromCodePoint(0x1D7E2+(cp-48));
+    return ch;
+  };
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  const nodes=[];
+  while(walker.nextNode()) nodes.push(walker.currentNode);
+  for(const node of nodes){
+    if(node.parentElement?.closest('script,style,noscript')) continue;
+    const old=node.nodeValue;
+    const converted=Array.from(old,mapChar).join('');
+    if(old!==converted) node.nodeValue=converted;
+  }
+}
+applyMathSans();
+const mathSansObserver=new MutationObserver(records=>{
+  for(const record of records){
+    for(const node of record.addedNodes){
+      if(node.nodeType===Node.TEXT_NODE){
+        if(!node.parentElement?.closest('script,style,noscript')){
+          node.nodeValue=Array.from(node.nodeValue,ch=>{
+            const cp=ch.codePointAt(0);
+            if(cp>=65&&cp<=90)return String.fromCodePoint(0x1D5D4+cp-65);
+            if(cp>=97&&cp<=122)return String.fromCodePoint(0x1D5EE+cp-97);
+            if(cp>=48&&cp<=57)return String.fromCodePoint(0x1D7EC+cp-48);
+            return ch;
+          }).join('');
+        }
+      } else if(node.nodeType===Node.ELEMENT_NODE) applyMathSans(node);
+    }
+  }
+});
+mathSansObserver.observe(document.body,{childList:true,subtree:true});
+
+</script>
+</body>
+</html>
