@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#080d17">
+<title>STARK OTT - Chumbak</title>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  width: 100%; max-width: 100%; margin: 0; padding: 0;
+  overflow-x: hidden; background: #080d17; color: #fff;
+  font-family: Arial, sans-serif; touch-action: pan-y;
+}
+#iptv-app {
+  position: relative; left: 50%; width: 100vw; max-width: 100vw;
+  min-width: 0; margin: 0 0 0 -50vw; padding: 0;
+  background: #080d17; overflow: visible;
+}
+
+/* Header */
+.iptv-header { width: 100%; margin: 0; padding: 10px 12px; text-align: left; }
+.site-logo { display: block; width: 240px; max-width: 75%; height: auto; margin: 0; object-fit: contain; }
+
+/* Now playing */
+.now-playing {
+  display: none; width: 100%; align-items: center; justify-content: space-between;
+  gap: 10px; margin: 0; padding: 12px; background: #111b2b;
+}
+.now-playing.visible { display: flex; }
+.channel-playing-name {
+  min-width: 0; flex: 1; font-size: 14px; font-weight: 700;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.status {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  font-size: 11px; font-weight: 700; white-space: nowrap;
+}
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #8b98aa; }
+.status.ready, .status.stopped { color: #aab7c9; }
+.status.loading, .status.buffering { color: #f5bd4f; }
+.status.loading .status-dot, .status.buffering .status-dot {
+  background: #f5bd4f; animation: pulse 1s infinite;
+}
+.status.playing { color: #35d68a; }
+.status.playing .status-dot { background: #35d68a; }
+.status.error { color: #ff6262; }
+.status.error .status-dot { background: #ff6262; }
+@keyframes pulse { 50% { opacity: .3; } }
+
+/* Player */
+.player-box {
+  position: sticky; top: 0; z-index: 9999; width: 100%; margin: 0;
+  padding: 0; background: #000; overflow: hidden;
+}
+.video-container { width: 100%; aspect-ratio: 16 / 9; background: #000; }
+#video {
+  display: block; width: 100%; height: 100%; margin: 0; padding: 0;
+  border: 0; object-fit: contain; background: #000;
+}
+
+/* Quality buttons */
+.quality-selector { display: flex; width: 100%; gap: 0; background: #111b2b; }
+.quality-btn {
+  flex: 1; padding: 13px 5px; border: 1px solid #263750; border-radius: 0;
+  background: #111b2b; color: #8291a7; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.quality-btn.active { background: #142b49; color: #35d68a; border-color: #3985ff; }
+
+/* Previous / next */
+.episode-navigation { display: flex; width: 100%; gap: 0; }
+.episode-navigation button {
+  flex: 1; padding: 12px 5px; border: 1px solid #263750; border-radius: 0;
+  background: #14243a; color: white; font-size: 12px; font-weight: bold; cursor: pointer;
+}
+.episode-navigation button:disabled { opacity: .4; cursor: not-allowed; }
+
+/* Episode section header and search */
+.episodes-section { width: 100%; padding: 16px 12px 20px; background: #080d17; }
+.episodes-heading {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin: 0 0 12px;
+}
+.episodes-heading h2 { margin: 0; color: #f4f7fc; font-size: 18px; line-height: 1.2; }
+#total-channels { color: #8291a7; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.search-container { position: relative; width: 100%; margin: 0 0 12px; }
+#channel-search {
+  display: block; width: 100%; height: 46px; margin: 0; padding: 0 38px 0 38px;
+  border: 1px solid #263750; border-radius: 9px; outline: none;
+  background: #111b2b; color: #fff; font-size: 14px;
+}
+#channel-search:focus { border-color: #3985ff; }
+#channel-search::placeholder { color: #78869a; }
+.search-icon {
+  position: absolute; top: 50%; left: 13px; transform: translateY(-50%);
+  color: #8291a7; font-size: 14px; pointer-events: none;
+}
+.clear-search {
+  display: none; position: absolute; top: 50%; right: 10px; transform: translateY(-50%);
+  width: 27px; height: 27px; border: 0; border-radius: 50%;
+  background: #263750; color: #dce5f2; cursor: pointer;
+}
+.clear-search.visible { display: block; }
+.episode-summary {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin: 0 1px 10px; color: #8291a7; font-size: 11px;
+}
+#current-episode-label { color: #35d68a; font-weight: 700; }
+
+/* Horizontal episode cards */
+.channel-grid {
+  display: flex; flex-direction: column; width: 100%; min-width: 0;
+  gap: 9px; margin: 0; padding: 0;
+}
+.channel-card {
+  display: flex; align-items: center; gap: 11px; width: 100%; min-width: 0;
+  min-height: 91px; margin: 0; padding: 9px;
+  border: 1px solid #1d2b40; border-radius: 11px;
+  background: #111b2b; text-align: left; cursor: pointer;
+  color: #fff; font: inherit; transition: background .18s ease, border-color .18s ease;
+}
+.channel-card:active { transform: scale(.995); }
+.channel-card.active { background: #142b49; border-color: #35d68a; }
+.episode-thumb {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  flex: 0 0 104px; width: 104px; height: 70px; overflow: hidden;
+  border-radius: 8px; background: linear-gradient(135deg, #203b59, #101a2b 75%);
+}
+.episode-thumb::before {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(circle at 75% 15%, rgba(53,214,138,.18), transparent 48%);
+}
+.episode-thumb img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; display: block;
+}
+.episode-thumb-icon {
+  position: relative; z-index: 1; display: flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: 50%;
+  background: rgba(8,13,23,.72); color: #35d68a; font-size: 13px;
+}
+.episode-number {
+  position: absolute; z-index: 2; left: 6px; bottom: 5px;
+  padding: 3px 5px; border-radius: 4px; background: rgba(0,0,0,.72);
+  color: #fff; font-size: 9px; font-weight: 700;
+}
+.episode-info { flex: 1; min-width: 0; }
+.playing-indicator {
+  display: none; align-items: center; gap: 5px; margin-bottom: 5px;
+  color: #35d68a; font-size: 9px; font-weight: 800; letter-spacing: .35px;
+}
+.playing-indicator.visible { display: flex; }
+.playing-indicator i { font-size: 7px; }
+.channel-name {
+  display: block; width: 100%; margin: 0 0 6px;
+  color: #f4f7fc; font-size: 13px; font-weight: 700; line-height: 1.3;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.channel-group {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 7px;
+  color: #8291a7; font-size: 10px;
+}
+.episode-quality { color: #35d68a; }
+.episode-play {
+  display: flex; align-items: center; justify-content: center;
+  flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%;
+  background: #1b344d; color: #35d68a; font-size: 12px;
+}
+.channel-card.active .episode-play { background: #35d68a; color: #071b18; }
+.episode-progress {
+  width: 100%; height: 3px; margin-top: 8px; overflow: hidden;
+  border-radius: 5px; background: #34445a;
+}
+.episode-progress span { display: block; height: 100%; border-radius: 5px; background: #35d68a; }
+.message {
+  width: 100%; padding: 28px 10px; margin: 0; text-align: center;
+  color: #8291a7; font-size: 13px;
+}
+
+/* Contact section */
+.contact-section { width: 100%; padding: 12px 8px; background: #080d17; }
+.group-card {
+  position: relative; display: flex; align-items: center; justify-content: space-between;
+  width: 100%; gap: 8px; margin-bottom: 6px; padding: 7px;
+  border: 2px solid transparent; border-radius: 5px; background: #000; overflow: hidden;
+}
+.telegram-card { border-color: #004F7A; }
+.whatsapp-card { border-color: #25D366; }
+.contact-info { display: flex; align-items: center; min-width: 0; }
+.contact-info i { flex-shrink: 0; font-size: 24px; }
+.telegram-card .contact-info i { color: #0088cc; }
+.whatsapp-card .contact-info i { color: #25D366; }
+.contact-name { margin-left: 10px; color: white; font-size: .9rem; font-weight: bold; white-space: nowrap; }
+.seoquake-nofollow {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 150px; width: 150px; min-width: 150px; height: 42px;
+  padding: 5px 8px; border-radius: 2px; color: white !important;
+  font-size: 16px; font-weight: bold; line-height: 1; text-decoration: none;
+  white-space: nowrap; transition: transform .3s ease;
+}
+.telegram-card .seoquake-nofollow { background: #004F7A; }
+.whatsapp-card .seoquake-nofollow { background: #25D366; }
+.seoquake-nofollow:hover { transform: scale(1.03); }
+
+@media (max-width: 360px) {
+  .episode-thumb { flex-basis: 86px; width: 86px; height: 64px; }
+  .channel-card { gap: 8px; padding: 7px; }
+  .channel-name { font-size: 12px; }
+  .episode-play { flex-basis: 30px; width: 30px; height: 30px; }
+  .seoquake-nofollow { flex-basis: 130px; width: 130px; min-width: 130px; font-size: 14px; }
+}
+@media (min-width: 700px) {
+  #iptv-app { max-width: 760px; left: 50%; margin-left: -380px; }
+  .episodes-section { padding-left: 16px; padding-right: 16px; }
+}
+</style>
+</head>
+
+<body>
+<div id="iptv-app">
+
+  <header class="iptv-header">
+    <img
+      src="https://i.ibb.co/23YVTRs0/file-00000000bc8482119bc44f1ce9b45625.png"
+      class="site-logo" alt="STARK OTT" draggable="false">
+  </header>
+
+  <div class="now-playing" id="now-playing">
+    <span class="status loading" id="player-status">
+      <span id="status-label">Loading...</span>
+      <span class="status-dot"></span>
+    </span>
+    <span class="channel-playing-name" id="selected-title"></span>
+  </div>
+
+  <div class="player-box">
+    <div class="video-container">
+      <video id="video" controls playsinline preload="metadata"
+        poster="https://i.ibb.co/Hfgs6K54/file-0000000029ac821195759bec064b6271.png"></video>
+    </div>
+  </div>
+
+  <div class="quality-selector">
+    <button class="quality-btn active" id="quality-720" type="button" onclick="changeQuality(720)">720p HD</button>
+    <button class="quality-btn" id="quality-1080" type="button" onclick="changeQuality(1080)">1080p FULL HD</button>
+  </div>
+
+  <div class="episode-navigation">
+    <button id="previous-episode" type="button" onclick="changeEpisode(-1)">
+      <i class="fas fa-backward"></i> Previous
+    </button>
+    <button id="next-episode" type="button" onclick="changeEpisode(1)">
+      Next <i class="fas fa-forward"></i>
+    </button>
+  </div>
+
+  <section class="episodes-section" aria-label="Episode selection">
+    <div class="episodes-heading">
+      <h2>Episodes</h2>
+      <span id="total-channels">Total: 16 Episodes</span>
+    </div>
+
+    <div class="search-container">
+      <i class="fas fa-search search-icon" aria-hidden="true"></i>
+      <input type="search" id="channel-search" placeholder="Search episodes..." autocomplete="off" aria-label="Search episodes">
+      <button type="button" class="clear-search" id="clear-search" aria-label="Clear search">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <div class="episode-summary">
+      <span id="current-episode-label">Choose an episode</span>
+      <span id="visible-count">16 available</span>
+    </div>
+
+    <div class="channel-grid" id="channel-grid">
+      <div class="message">Loading episodes...</div>
+    </div>
+  </section>
+
+  <div class="contact-section">
+    <div class="group-card telegram-card">
+      <span class="contact-info">
+        <i class="fab fa-telegram"></i>
+        <span class="contact-name">Telegram</span>
+      </span>
+      <a class="seoquake-nofollow" href="https://t.me/Starkx087"
+        rel="nofollow noopener noreferrer" target="_blank">Message Me</a>
+    </div>
+
+    <div class="group-card whatsapp-card">
+      <span class="contact-info">
+        <i class="fab fa-whatsapp"></i>
+        <span class="contact-name">WhatsApp</span>
+      </span>
+      <a class="seoquake-nofollow" href="https://wa.me/639750353511"
+        rel="nofollow noopener noreferrer" target="_blank">Message Me</a>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* Optional: disable right-click, as in the original page. */
+document.addEventListener("contextmenu", function(event) {
+  event.preventDefault();
+});
+
+/* Original episode stream URLs are retained. */
+const playlist = {
+  720: [
+    "https://filestreamiibot.vercel.app/dl/110974?hash=AgADkC",
+    "https://filestreamiibot.vercel.app/dl/110965?hash=AgADHS",
+    "https://filestreamiibot.vercel.app/dl/110978?hash=AgADMC",
+    "https://filestreamiibot.vercel.app/dl/110976?hash=AgADQC",
+    "https://filestreamiibot.vercel.app/dl/110967?hash=AgADQy",
+    "https://filestreamiibot.vercel.app/dl/110969?hash=AgADTS",
+    "https://filestreamiibot.vercel.app/dl/110971?hash=AgADjy",
+    "https://filestreamiibot.vercel.app/dl/110973?hash=AgADmC",
+    "https://filestreamiibot.vercel.app/dl/110977?hash=AgADoi",
+    "https://filestreamiibot.vercel.app/dl/110982?hash=AgADsi",
+    "https://filestreamiibot.vercel.app/dl/110983?hash=AgADqy",
+    "https://filestreamiibot.vercel.app/dl/110986?hash=AgADwi",
+    "https://filestreamiibot.vercel.app/dl/110987?hash=AgAD0C",
+    "https://filestreamiibot.vercel.app/dl/110988?hash=AgAD3S",
+    "https://filestreamiibot.vercel.app/dl/110993?hash=AgAD5C",
+    "https://filestreamiibot.vercel.app/dl/110995?hash=AgAD5y"
+  ],
+  1080: [
+    "https://filestreamiibot.vercel.app/dl/111014?hash=AgADYx",
+    "https://filestreamiibot.vercel.app/dl/111001?hash=AgADcR",
+    "https://filestreamiibot.vercel.app/dl/111013?hash=AgADtC",
+    "https://filestreamiibot.vercel.app/dl/111011?hash=AgADjx",
+    "https://filestreamiibot.vercel.app/dl/111003?hash=AgADFi",
+    "https://filestreamiibot.vercel.app/dl/111005?hash=AgADex",
+    "https://filestreamiibot.vercel.app/dl/111007?hash=AgADUx",
+    "https://filestreamiibot.vercel.app/dl/111009?hash=AgADSx",
+    "https://filestreamiibot.vercel.app/dl/111012?hash=AgADQy",
+    "https://filestreamiibot.vercel.app/dl/111017?hash=AgADKS",
+    "https://filestreamiibot.vercel.app/dl/111019?hash=AgADiy",
+    "https://filestreamiibot.vercel.app/dl/111021?hash=AgADvx",
+    "https://filestreamiibot.vercel.app/dl/111023?hash=AgADrC",
+    "https://filestreamiibot.vercel.app/dl/111024?hash=AgADwR",
+    "https://filestreamiibot.vercel.app/dl/111027?hash=AgADIi",
+    "https://filestreamiibot.vercel.app/dl/111028?hash=AgADzC"
+  ]
+};
+
+/* Elements */
+const video = document.getElementById("video");
+const grid = document.getElementById("channel-grid");
+const searchInput = document.getElementById("channel-search");
+const clearSearchButton = document.getElementById("clear-search");
+const totalChannelsElement = document.getElementById("total-channels");
+const visibleCountElement = document.getElementById("visible-count");
+const currentEpisodeLabel = document.getElementById("current-episode-label");
+const nowPlaying = document.getElementById("now-playing");
+const selectedTitle = document.getElementById("selected-title");
+const playerStatus = document.getElementById("player-status");
+const statusLabel = document.getElementById("status-label");
+const previousButton = document.getElementById("previous-episode");
+const nextButton = document.getElementById("next-episode");
+
+let quality = 720;
+let episodes = [];
+let filteredEpisodes = [];
+let activeEpisode = null;
+let playbackError = false;
+let playbackToken = 0;
+
+/* Build the episode data for the selected quality. */
+function createEpisodes() {
+  episodes = [];
+
+  for (let i = 0; i < playlist[quality].length; i++) {
+    episodes.push({
+      number: i + 1,
+      name: "Chumbak S01E" + String(i + 1).padStart(2, "0"),
+      group: "Season 01",
+      duration: "",
+      url: playlist[quality][i]
+    });
+  }
+
+  filteredEpisodes = episodes.slice();
+}
+
+/* Player status display. */
+function setPlayerStatus(label, type) {
+  statusLabel.textContent = label;
+  playerStatus.className = "status " + type;
+}
+
+/* True only while the selected episode is actually playing. */
+function isEpisodePlaying(episode) {
+  return !!(
+    episode &&
+    activeEpisode &&
+    activeEpisode.number === episode.number &&
+    !video.paused &&
+    !video.ended &&
+    !playbackError
+  );
+}
+
+/* Create a horizontal episode card safely using DOM methods. */
+function createEpisodeCard(episode, index) {
+  const card = document.createElement("button");
+  card.type = "button";
+  card.className = "channel-card";
+  card.dataset.index = String(index);
+  card.setAttribute("aria-label", "Play " + episode.name);
+
+  const thumb = document.createElement("span");
+  thumb.className = "episode-thumb";
+
+  const thumbIcon = document.createElement("span");
+  thumbIcon.className = "episode-thumb-icon";
+  thumbIcon.innerHTML = '<i class="fas fa-play" aria-hidden="true"></i>';
+
+  const episodeNumber = document.createElement("span");
+  episodeNumber.className = "episode-number";
+  episodeNumber.textContent = "EP " + String(episode.number).padStart(2, "0");
+
+  thumb.append(thumbIcon, episodeNumber);
+
+  const info = document.createElement("span");
+  info.className = "episode-info";
+
+  const indicator = document.createElement("span");
+  indicator.className = "playing-indicator";
+  indicator.innerHTML = '<i class="fas fa-circle" aria-hidden="true"></i> PLAYING';
+
+  const name = document.createElement("span");
+  name.className = "channel-name";
+  name.textContent = episode.name;
+
+  const meta = document.createElement("span");
+  meta.className = "channel-group";
+
+  const qualityLabel = document.createElement("span");
+  qualityLabel.className = "episode-quality";
+  qualityLabel.textContent = quality + "p HD";
+
+  const seasonLabel = document.createElement("span");
+  seasonLabel.textContent = episode.group;
+
+  meta.append(qualityLabel, seasonLabel);
+  info.append(indicator, name, meta);
+
+  const playIcon = document.createElement("span");
+  playIcon.className = "episode-play";
+  playIcon.innerHTML = '<i class="fas fa-play" aria-hidden="true"></i>';
+
+  const isActive = activeEpisode && activeEpisode.number === episode.number;
+
+  if (isActive) {
+    card.classList.add("active");
+    if (isEpisodePlaying(episode)) indicator.classList.add("visible");
+    if (playbackError) indicator.textContent = "ERROR";
+    if (isEpisodePlaying(episode)) {
+      playIcon.innerHTML = '<i class="fas fa-pause" aria-hidden="true"></i>';
+    }
+  }
+
+  card.append(thumb, info, playIcon);
+  return card;
+}
+
+/* Render currently filtered episodes. */
+function renderChannels() {
+  const fragment = document.createDocumentFragment();
+  grid.innerHTML = "";
+
+  totalChannelsElement.textContent = "Total: " + episodes.length + " Episodes";
+  visibleCountElement.textContent = filteredEpisodes.length + " available";
+
+  if (filteredEpisodes.length === 0) {
+    const message = document.createElement("div");
+    message.className = "message";
+    message.textContent = "No episodes found";
+    grid.appendChild(message);
+    return;
+  }
+
+  filteredEpisodes.forEach(function(episode, index) {
+    fragment.appendChild(createEpisodeCard(episode, index));
+  });
+
+  grid.appendChild(fragment);
+}
+
+/* Search by episode title, ID-like text or episode number. */
+function searchEpisodes() {
+  const query = searchInput.value.trim().toLowerCase();
+
+  filteredEpisodes = query
+    ? episodes.filter(function(episode) {
+        return episode.name.toLowerCase().includes(query) ||
+          String(episode.number).includes(query);
+      })
+    : episodes.slice();
+
+  clearSearchButton.classList.toggle("visible", query.length > 0);
+  renderChannels();
+}
+
+searchInput.addEventListener("input", searchEpisodes);
+
+clearSearchButton.addEventListener("click", function() {
+  searchInput.value = "";
+  searchEpisodes();
+  searchInput.focus();
+});
+
+/* Clicking any episode card loads that episode in the existing player. */
+grid.addEventListener("click", function(event) {
+  const card = event.target.closest(".channel-card");
+  if (!card) return;
+
+  const episode = filteredEpisodes[Number(card.dataset.index)];
+  if (episode) playEpisode(episode.number);
+});
+
+/* Stop the current source before loading the next one. */
+function stopCurrentPlayer() {
+  video.pause();
+  video.removeAttribute("src");
+  video.load();
+}
+
+/* Main playback function. Existing stream URLs and player are retained. */
+function playEpisode(number) {
+  const episode = episodes[number - 1];
+  if (!episode) return;
+
+  activeEpisode = episode;
+  const token = ++playbackToken;
+  playbackError = false;
+
+  selectedTitle.textContent = episode.name;
+  nowPlaying.classList.add("visible");
+  setPlayerStatus("Loading...", "loading");
+
+  stopCurrentPlayer();
+
+  video.src = playlist[quality][number - 1];
+  video.load();
+
+  video.play().then(function() {
+    if (token !== playbackToken) return;
+  }).catch(function(error) {
+    if (token !== playbackToken) return;
+    console.log("Playback:", error);
+    setPlayerStatus("Ready to play", "ready");
+  });
+
+  previousButton.disabled = number === 1;
+  nextButton.disabled = number === episodes.length;
+
+  currentEpisodeLabel.textContent = "Selected: " + episode.name;
+  renderChannels();
+}
+
+/* Switch between the original 720p and 1080p playlists. */
+function changeQuality(newQuality) {
+  if (!playlist[newQuality] || quality === newQuality) return;
+
+  quality = newQuality;
+
+  document.getElementById("quality-720")
+    .classList.toggle("active", quality === 720);
+  document.getElementById("quality-1080")
+    .classList.toggle("active", quality === 1080);
+
+  const selectedNumber = activeEpisode ? activeEpisode.number : null;
+
+  createEpisodes();
+  searchInput.value = "";
+  clearSearchButton.classList.remove("visible");
+
+  if (selectedNumber) {
+    playEpisode(selectedNumber);
+  } else {
+    renderChannels();
+  }
+}
+
+/* Previous / next episode navigation. */
+function changeEpisode(direction) {
+  if (!activeEpisode) return;
+
+  const nextNumber = activeEpisode.number + direction;
+  if (nextNumber < 1 || nextNumber > episodes.length) return;
+
+  playEpisode(nextNumber);
+}
+
+/* Video state events. */
+video.addEventListener("playing", function() {
+  if (!activeEpisode || playbackError) return;
+  setPlayerStatus("Playing", "playing");
+  renderChannels();
+});
+
+video.addEventListener("waiting", function() {
+  if (activeEpisode && !playbackError) setPlayerStatus("Buffering...", "buffering");
+});
+
+video.addEventListener("stalled", function() {
+  if (activeEpisode && !playbackError) setPlayerStatus("Buffering...", "buffering");
+});
+
+video.addEventListener("error", function() {
+  if (!activeEpisode || !video.currentSrc) return;
+  playbackError = true;
+  setPlayerStatus("Error", "error");
+  renderChannels();
+});
+
+video.addEventListener("pause", function() {
+  if (!activeEpisode) return;
+  renderChannels();
+
+  if (!playbackError && video.currentSrc) {
+    setPlayerStatus("Stopped", "stopped");
+  }
+});
+
+video.addEventListener("ended", function() {
+  if (!activeEpisode || playbackError) return;
+
+  setPlayerStatus("Stopped", "stopped");
+
+  /* Automatically play the next episode, as in the original code. */
+  if (activeEpisode.number < episodes.length) {
+    playEpisode(activeEpisode.number + 1);
+  }
+});
+
+/* Initial page setup. */
+createEpisodes();
+renderChannels();
+previousButton.disabled = true;
+nextButton.disabled = false;
+playEpisode(1);
+</script>
+</body>
+</html>
